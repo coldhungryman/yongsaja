@@ -64,10 +64,17 @@ textarea{width:100%;margin-top:6px;padding:12px;border-radius:12px;border:1.5px 
 #wait{display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 #wait small{color:#222;font-size:13px}
 #stage{position:absolute;inset:0;background:#000}
+#cam{position:absolute;inset:0;transform-origin:50% 32%;transition:transform 1.6s cubic-bezier(.2,.7,.2,1),filter 1.2s ease;will-change:transform}
 #stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;opacity:0;transition:opacity .16s linear}
+#tint,#vig,#rays,#fx{position:absolute;pointer-events:none}
+#tint{inset:0;opacity:0;transition:opacity 1.2s ease,background 1.2s ease;mix-blend-mode:soft-light}
+#vig{inset:0;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(ellipse at 50% 35%,transparent 35%,rgba(0,0,0,.85) 100%)}
+#rays{left:50%;top:30%;width:180vmax;height:180vmax;margin:-90vmax 0 0 -90vmax;opacity:0;transition:opacity 1.2s ease;background:repeating-conic-gradient(from 0deg,rgba(255,214,110,.28) 0 5deg,transparent 5deg 16deg);mix-blend-mode:screen;-webkit-mask:radial-gradient(circle,#000 0 10%,transparent 48%);mask:radial-gradient(circle,#000 0 10%,transparent 48%);animation:spin 50s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#fx{inset:0;width:100%;height:100%}
 #stage video.on{opacity:1}
-#stage.dim video{filter:brightness(.55) saturate(.9)}
-#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0) 24%,rgba(0,0,0,0) 55%,rgba(0,0,0,.78))}
+#stage.dim #cam{filter:brightness(.55) saturate(.9)!important}
+#stage::after{z-index:1;content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0) 24%,rgba(0,0,0,0) 55%,rgba(0,0,0,.78))}
 .top{position:absolute;left:0;right:0;top:calc(46px + env(safe-area-inset-top));text-align:center;z-index:2;text-shadow:0 1px 8px rgba(0,0,0,.8);color:#fff}
 .top .who{font-size:40px;font-weight:300;letter-spacing:-.5px}
 .top .sub{font-size:17px;color:rgba(255,255,255,.88);margin-top:2px}
@@ -93,9 +100,13 @@ textarea{width:100%;margin-top:6px;padding:12px;border-radius:12px;border:1.5px 
 
 <section id="phone" class="scr hide">
   <div id="stage">
-    <video id="vListen" src="media/listen.mp4" poster="media/poster.jpg" muted loop playsinline preload="auto"></video>
-    <video id="vTalk" src="media/talk.mp4" muted loop playsinline preload="auto"></video>
-    <video id="vGreet" src="media/greet.mp4" muted playsinline preload="auto"></video>
+    <div id="cam">
+      <video id="vListen" src="media/listen.mp4" poster="media/poster.jpg" muted loop playsinline preload="auto"></video>
+      <video id="vTalk" src="media/talk.mp4" muted loop playsinline preload="auto"></video>
+      <video id="vGreet" src="media/greet.mp4" muted playsinline preload="auto"></video>
+    </div>
+    <div id="rays"></div><div id="tint"></div><div id="vig"></div>
+    <canvas id="fx"></canvas>
   </div>
   <div id="ring">
     <div class="top"><div class="who">용사자</div><div class="sub" id="ringSub">무지개 용사자 · 휴대전화</div></div>
@@ -142,6 +153,7 @@ textarea{width:100%;margin-top:6px;padding:12px;border-radius:12px;border:1.5px 
 import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.41.0/+esm";
 
 const AGENT_ID = "agent_2101m9mpveccehe8qkm3b87jq1db";
+const DEMO = location.hash==="#demo";
 const $ = id => document.getElementById(id);
 const HI = "도한아, 안녕! 나 무지개 용사자야.";
 const SIT = {
@@ -180,14 +192,118 @@ const stopSnd=()=>{snd.pause();snd.loop=false};
 const V={listen:$("vListen"),talk:$("vTalk"),greet:$("vGreet")};
 let cur="listen", greeted=false, greetUntil=0;
 function clip(name){
+  if(name==="talk" && V["talk_"+mood]) name="talk_"+mood;
   if(cur===name) return;
   const v=V[name];
-  if(name==="talk"){ v.currentTime=Math.random()*1.9; v.playbackRate=.92+Math.random()*.16; }
+  if(name.startsWith("talk")){ try{ v.currentTime=Math.random()*Math.max(.1,(v.duration||2.4)-.5); }catch(e){} v.playbackRate=(MOOD[mood]?.rate||1)*(.94+Math.random()*.12); }
   if(name==="greet"){ v.currentTime=0; }
   const p=v.play(); if(p) p.catch(()=>{});
   Object.entries(V).forEach(([k,el])=>el.classList.toggle("on",k===name));
   const old=V[cur]; setTimeout(()=>{ if(!old.classList.contains("on")) old.pause(); },250);
   cur=name;
+}
+
+
+/* ---------- 감정 엔진 ---------- */
+const MOOD = {
+  warm:   {cam:"scale(1.02)", filter:"none", tint:"radial-gradient(circle at 50% 30%,rgba(255,200,120,.35),transparent 60%)", tintOp:.6, vig:.15, rays:0, fx:"sparkle", rate:1},
+  joy:    {cam:"scale(1.05) translateY(-.6%)", filter:"saturate(1.25) brightness(1.08)", tint:"radial-gradient(circle at 50% 25%,rgba(255,170,220,.5),rgba(120,200,255,.25) 55%,transparent 75%)", tintOp:.9, vig:0, rays:.35, fx:"confetti", rate:1.15},
+  proud:  {cam:"scale(1.08) translateY(-1.2%)", filter:"saturate(1.15) brightness(1.1) contrast(1.05)", tint:"radial-gradient(circle at 50% 28%,rgba(255,215,90,.75),transparent 62%)", tintOp:1, vig:.05, rays:1, fx:"gold", rate:1.05},
+  curious:{cam:"scale(1.06) rotate(-2.5deg) translateX(1%)", filter:"saturate(1.05) brightness(1.04)", tint:"radial-gradient(circle at 60% 30%,rgba(140,220,255,.45),transparent 65%)", tintOp:.8, vig:.1, rays:0, fx:"bubble", rate:1.02},
+  caring: {cam:"scale(1.04) translateY(.5%)", filter:"saturate(.9) brightness(1.02)", tint:"radial-gradient(circle at 50% 40%,rgba(255,150,180,.55),transparent 70%)", tintOp:.9, vig:.3, rays:0, fx:"heart", rate:.9},
+  serious:{cam:"scale(1.12) translateY(-1.5%)", filter:"saturate(.75) brightness(.82) contrast(1.18)", tint:"linear-gradient(180deg,rgba(40,60,120,.55),rgba(10,10,30,.4))", tintOp:.9, vig:.75, rays:0, fx:"mist", rate:.9},
+  sleepy: {cam:"scale(.99) translateY(1%)", filter:"saturate(.7) brightness(.7) hue-rotate(-10deg)", tint:"radial-gradient(circle at 75% 12%,rgba(190,210,255,.6),rgba(30,40,110,.55) 45%,rgba(10,15,50,.6))", tintOp:1, vig:.55, rays:0, fx:"stars", rate:.8}
+};
+const RULES=[
+  ["sleepy",/잘 ?자|꿈|이불|코 ?자|졸려|졸리|별들|자장|쿨쿨|푹 ?자|잠자리|눈 감/g],
+  ["caring",/속상|괜찮아|슬펐|슬퍼|울었|울지|아팠|아파|마음이|안아|토닥|힘들었|무서웠|미안/g],
+  ["serious",/안 ?돼|절대|때리|밀면|약속해|해야 ?해|지금 바로|위험|그러면 안/g],
+  ["proud",/멋지|멋져|최고|대단|잘했|역시|배지|자랑|훌륭|짱|진짜 용사/g],
+  ["joy",/하하|히히|헤헤|우와|와아|신나|신난|재밌|재미있|야호|좋아!|웃겨|룰루/g],
+  ["curious",/궁금|뭐야\?|어떤|정말\?|진짜\?|어디|누구|뭐 ?했|뭐 ?하고|뭐였|\?/g]
+];
+let mood="warm", baseMood="warm";
+function guessMood(t){
+  let best=null,score=0;
+  RULES.forEach(([m,re],i)=>{ const n=(t.match(re)||[]).length; const sc=n?n*10-i:0; if(sc>score){score=sc;best=m;} });
+  return best||baseMood;
+}
+function setMood(m, quiet){
+  if(!MOOD[m]) m="warm";
+  const changed = m!==mood; mood=m; const c=MOOD[m];
+  $("cam").style.transform=c.cam; $("cam").style.filter=c.filter;
+  $("tint").style.background=c.tint; $("tint").style.opacity=c.tintOp;
+  $("vig").style.opacity=c.vig; $("rays").style.opacity=c.rays;
+  FX.kind=c.fx;
+  if(changed && !quiet){
+    if(m==="joy") FX.burst("confetti",46);
+    if(m==="proud") FX.burst("gold",60);
+    if(m==="caring") FX.burst("heart",14);
+    if(m==="curious") FX.burst("bubble",10);
+  }
+  if(cur.startsWith("talk")) { const was=cur; cur=""; clip("talk"); }
+}
+
+/* ---------- 파티클 ---------- */
+const FX=(()=>{
+  const cv=$("fx"), g=cv.getContext("2d"); let W=0,H=0,ps=[],run=false,last=0,kind="sparkle",stars=[];
+  const dpr=Math.min(devicePixelRatio||1,2);
+  const RB=["#ff5a6e","#ffb547","#fff35a","#5aff9a","#5ac8ff","#b884ff"];
+  function size(){ const w=cv.clientWidth*dpr,h=cv.clientHeight*dpr; if(w!==W||h!==H){W=cv.width=w;H=cv.height=h; stars=Array.from({length:60},()=>({x:Math.random()*W,y:Math.random()*H*.55,r:(.6+Math.random()*1.6)*dpr,p:Math.random()*6.3}));} }
+  function mk(k,burst){
+    const p={k,life:0,max:2.5+Math.random()*3,x:Math.random()*W,y:H*(.55+Math.random()*.5),vx:(Math.random()-.5)*W*.03,vy:-H*(.02+Math.random()*.05),s:(2+Math.random()*3)*dpr,r:Math.random()*6.3,vr:(Math.random()-.5)*4,c:"#fff"};
+    if(k==="confetti"){p.c=RB[Math.random()*6|0];p.y=-20;p.vy=H*(.12+Math.random()*.15);p.vx=(Math.random()-.5)*W*.12;p.s*=1.4;p.max=5}
+    if(k==="gold"){p.c=["#ffe28a","#ffc93c","#fff6d0"][Math.random()*3|0];p.vy=-H*(.06+Math.random()*.1)}
+    if(k==="bubble"){p.c="rgba(170,230,255,.9)";p.s*=3;p.vy=-H*(.03+Math.random()*.04);p.q=Math.random()<.25}
+    if(k==="heart"){p.c=["#ff8fb1","#ffc2d4","#ff6f9c"][Math.random()*3|0];p.s*=2.2;p.vy=-H*(.03+Math.random()*.04)}
+    if(k==="mist"){p.c="rgba(40,50,90,.35)";p.s=(40+Math.random()*60)*dpr;p.y=H*(.6+Math.random()*.4);p.vx=W*(.01+Math.random()*.02);p.vy=-H*.005;p.max=8}
+    if(k==="stars"){p.c="#dfe8ff";p.y=Math.random()*H*.6;p.vy=H*.01;p.vx=W*.004;p.s=(1+Math.random()*1.5)*dpr;p.max=6}
+    if(k==="voice"){p.c=["#fff3b0","#ffd86b","#ffffff"][Math.random()*3|0];p.x=W*(.35+Math.random()*.3);p.y=H*.92;p.vy=-H*(.15+Math.random()*.12);p.vx=(Math.random()-.5)*W*.05;p.max=1.6}
+    if(burst){ const a=Math.random()*6.3, sp=(.15+Math.random()*.35)*W; p.x=W/2+(Math.random()-.5)*W*.2; p.y=H*.32; if(k!=="confetti"){p.vx=Math.cos(a)*sp;p.vy=Math.sin(a)*sp*.8;} else {p.y=-10;} p.max=Math.min(p.max,2.2); }
+    ps.push(p);
+  }
+  function draw(p){
+    const a=Math.max(0,Math.sin(Math.PI*p.life/p.max)); g.globalAlpha=a; g.fillStyle=p.c;
+    if(p.k==="confetti"){ g.save(); g.translate(p.x,p.y); g.rotate(p.r); g.fillRect(-p.s,-p.s*.5,p.s*2,p.s); g.restore(); }
+    else if(p.k==="heart"){ const s=p.s; g.save(); g.translate(p.x,p.y); g.beginPath(); g.moveTo(0,s*.35); g.bezierCurveTo(-s,-s*.4,-s*.4,-s*1.1,0,-s*.45); g.bezierCurveTo(s*.4,-s*1.1,s,-s*.4,0,s*.35); g.fill(); g.restore(); }
+    else if(p.k==="bubble"){ g.strokeStyle=p.c; g.lineWidth=1.5*dpr; g.beginPath(); g.arc(p.x,p.y,p.s,0,6.29); g.stroke(); if(p.q){ g.font=`${p.s*1.3}px Jua,sans-serif`; g.textAlign="center"; g.textBaseline="middle"; g.fillText("?",p.x,p.y); } }
+    else if(p.k==="mist"){ const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,p.s); gr.addColorStop(0,p.c); gr.addColorStop(1,"rgba(0,0,0,0)"); g.fillStyle=gr; g.beginPath(); g.arc(p.x,p.y,p.s,0,6.29); g.fill(); }
+    else { const s=p.s*(1+.5*Math.sin(p.life*8)); g.beginPath(); g.moveTo(p.x,p.y-s*2.2); g.lineTo(p.x+s*.45,p.y); g.lineTo(p.x,p.y+s*2.2); g.lineTo(p.x-s*.45,p.y); g.closePath(); g.fill(); g.beginPath(); g.moveTo(p.x-s*2.2,p.y); g.lineTo(p.x,p.y+s*.45); g.lineTo(p.x+s*2.2,p.y); g.lineTo(p.x,p.y-s*.45); g.closePath(); g.fill(); }
+  }
+  function frame(t){
+    if(!run) return; requestAnimationFrame(frame);
+    const dt=Math.min(.05,(t-last)/1000||.016); last=t; size(); g.clearRect(0,0,W,H);
+    g.globalCompositeOperation = (kind==="mist") ? "source-over" : "lighter";
+    if(kind==="stars"){ stars.forEach(s=>{ s.p+=dt*2; g.globalAlpha=.35+.35*Math.sin(s.p); g.fillStyle="#e8eeff"; g.beginPath(); g.arc(s.x,s.y,s.r,0,6.29); g.fill(); }); }
+    const target={sparkle:22,confetti:30,gold:34,bubble:12,heart:14,mist:9,stars:10}[kind]||16;
+    if(ps.filter(p=>p.k===kind).length<target && Math.random()<.35) mk(kind);
+    ps=ps.filter(p=>{ p.life+=dt; if(p.life>p.max) return false; p.x+=p.vx*dt; p.y+=p.vy*dt; p.r+=p.vr*dt; if(p.k==="confetti") p.vx*=.99; draw(p); return p.y>-80&&p.y<H+80; });
+    g.globalAlpha=1;
+  }
+  return {
+    get kind(){return kind}, set kind(k){kind=k},
+    start(){ if(run) return; run=true; last=performance.now(); requestAnimationFrame(frame); },
+    stop(){ run=false; ps=[]; g.clearRect(0,0,W,H); },
+    burst(k,n){ if(matchMedia("(prefers-reduced-motion: reduce)").matches) return; size(); for(let i=0;i<n;i++) mk(k,true); },
+    voice(){ size(); for(let i=0;i<2;i++) mk("voice"); }
+  };
+})();
+
+/* 감정별 표정 영상이 있으면 자동으로 사용 (media/emo_감정.mp4) */
+Object.keys(MOOD).forEach(m=>{
+  fetch(`media/emo_${m}.mp4`,{method:"HEAD"}).then(r=>{
+    if(!r.ok) return;
+    const v=document.createElement("video"); v.src=`media/emo_${m}.mp4`; v.muted=true; v.loop=true; v.playsInline=true; v.setAttribute("playsinline",""); v.preload="auto";
+    $("cam").appendChild(v); V["talk_"+m]=v;
+  }).catch(()=>{});
+});
+
+/* 미리보기(#demo): 마이크 없이 감정 연출만 확인 */
+function runDemo(){
+  const L=[["도한아, 안녕! 나 무지개 용사자야. 오늘 뭐 하고 놀았어?"],["우와, 블록으로 성을 쌓았어? 정말 재밌었겠다!"],["역시 도한이는 진짜 멋진 용사야! 용사자 배지를 줄게!"],["많이 속상했구나. 괜찮아, 용사자가 안아 줄게."],["동생을 때리면 절대 안 돼. 약속해 줄 수 있지?"],["이제 잘 시간이야. 이불 덮고 눈 감으면 꿈에서 만나자."]];
+  setState("통화중"); let i=0;
+  const step=()=>{ if(phase!=="call") return; const t=L[i%L.length][0]; $("cap").textContent=t; setMood(guessMood(t)); clip(i===0?"greet":"talk"); later(()=>{ clip("listen"); for(let k=0;k<8;k++) setTimeout(()=>FX.voice(),k*120); },2600); i++; later(step,4200); };
+  step();
 }
 
 /* 화면 흐름 */
@@ -203,7 +319,7 @@ async function start(delay){
   $("err").classList.add("hide");
   clearTimers(); play(SILENT,true);
   Object.values(V).forEach(v=>{ try{v.load()}catch(e){} });
-  try{ const s=await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t=>t.stop()); }
+  if(!DEMO) try{ const s=await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t=>t.stop()); }
   catch(e){ stopSnd(); showErr("마이크를 쓸 수 없어요. 설정 > Safari > 마이크에서 허용한 뒤 다시 눌러 주세요."); return; }
   try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
   wake(true); tries=0; phase="wait"; show("wait"); later(ring, delay);
@@ -216,7 +332,7 @@ function ring(){
   phase="ring";
   $("ringSub").textContent = tries ? "무지개 용사자 · 다시 걸려 온 전화" : "무지개 용사자 · 휴대전화";
   $("stage").classList.add("dim"); $("ring").classList.remove("hide"); $("talkUI").classList.add("hide");
-  show("phone"); cur=""; clip("listen"); play(RING,true);
+  show("phone"); cur=""; baseMood=st.sit==="sleep"?"sleepy":"warm"; setMood(baseMood,true); FX.start(); clip("listen"); play(RING,true);
   later(()=>{ if(phase==="ring"){ stopSnd(); missed(); } },40000);
 }
 function missed(){ tries++; phase="wait"; show("wait"); if(tries<3) later(ring,4000); else later(home,1500); }
@@ -228,6 +344,7 @@ $("accept").addEventListener("click", async ()=>{
   $("cap").textContent=""; $("kid").textContent=""; setState("연결 중",true);
   t0=Date.now(); $("timer").textContent="00:00"; tick=setInterval(()=>{$("timer").textContent=fmt(Date.now()-t0)},500);
   const s=SIT[st.sit]||SIT.free;
+  if(DEMO){ runDemo(); return; }
   try{
     conv = await Conversation.startSession({
       agentId: AGENT_ID,
@@ -245,7 +362,7 @@ $("accept").addEventListener("click", async ()=>{
         const text=(m&&(m.message??m.text))||""; const who=(m&&(m.source??m.role))||"";
         if(!text) return;
         if(/user/i.test(who)){ $("kid").textContent="도한: "+text; log.push(["도한",text]); }
-        else { $("cap").textContent=text; log.push(["용사자",text]); }
+        else { $("cap").textContent=text; log.push(["용사자",text]); setMood(guessMood(text)); }
       }
     });
     if(phase!=="call"){ try{ await conv.endSession(); }catch(e){} return; }
@@ -264,8 +381,10 @@ function watchVolume(){
   clearInterval(volT); quietSince=performance.now();
   volT=setInterval(async ()=>{
     if(!conv) return;
-    let v=0; try{ v=await conv.getOutputVolume(); }catch(e){}
+    let v=0, iv=0; try{ v=await conv.getOutputVolume(); }catch(e){}
+    try{ iv=await conv.getInputVolume(); }catch(e){}
     const now=performance.now();
+    if(iv>0.1 && v<0.04){ FX.voice(); }
     if(v>0.06){
       quietSince=0;
       if(!greeted){ greeted=true; greetUntil=now+2700; clip("greet"); }
@@ -279,7 +398,7 @@ function watchVolume(){
 
 async function finish(){
   if(phase==="end"||phase==="off") return;
-  phase="end"; clearInterval(volT); clearInterval(tick); clearTimers();
+  phase="end"; clearInterval(volT); clearInterval(tick); clearTimers(); FX.stop();
   const c=conv; conv=null; if(c){ try{ await c.endSession(); }catch(e){} }
   wake(false); Object.values(V).forEach(v=>v.pause());
   const dur=Date.now()-t0;
@@ -291,7 +410,7 @@ async function finish(){
 }
 $("hang").addEventListener("click",()=>{ userHung=true; finish(); });
 $("again").addEventListener("click",()=>start(st.d*1000));
-function home(){ clearTimers(); stopSnd(); clearInterval(volT); clearInterval(tick); if(conv){ try{conv.endSession()}catch(e){} conv=null; } phase="off"; wake(false); Object.values(V).forEach(v=>v.pause()); try{ document.fullscreenElement&&document.exitFullscreen() }catch(e){} show("setup"); }
+function home(){ clearTimers(); stopSnd(); FX.stop(); clearInterval(volT); clearInterval(tick); if(conv){ try{conv.endSession()}catch(e){} conv=null; } phase="off"; wake(false); Object.values(V).forEach(v=>v.pause()); try{ document.fullscreenElement&&document.exitFullscreen() }catch(e){} show("setup"); }
 $("home").addEventListener("click",home);
 
 render();

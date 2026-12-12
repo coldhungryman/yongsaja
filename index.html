@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="용사자 전화">
+<meta name="robots" content="noindex,nofollow">
+<link rel="apple-touch-icon" href="media/hero.jpg">
+<title>용사자 전화</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1230;--panel:#161f4a;--line:#2d3a78;--ink:#f4f0e6;--mute:#aab2d6;--gold:#f5b72e;--red:#e5484d;--green:#34c759}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#setup{max-width:640px;margin:0 auto;padding:0 16px calc(32px + env(safe-area-inset-bottom))}
+.hero{position:relative;margin:0 -16px;height:46vh;min-height:300px;overflow:hidden;background:#000}
+.hero img{width:100%;height:100%;object-fit:cover;object-position:center 20%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,18,48,0) 50%,var(--bg) 100%)}
+.hero h1{position:absolute;left:16px;right:16px;bottom:36px;z-index:1;margin:0;font:400 44px/1.05 Jua,sans-serif;color:var(--gold);text-shadow:0 2px 14px rgba(0,0,0,.7)}
+.hero p{position:absolute;left:16px;right:16px;bottom:8px;z-index:1;margin:0;color:var(--mute);font-size:15px}
+h2{font:400 21px/1.2 Jua,sans-serif;margin:30px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:8px 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--panel);font-size:16px}
+.chips button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1404;font-weight:700}
+label.f{display:block;font-size:14px;color:var(--mute)}
+textarea{width:100%;margin-top:6px;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:16px/1.5 inherit;min-height:76px;resize:vertical}
+#go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;margin-top:26px;border:0;border-radius:30px;background:var(--green);color:#fff;font:400 24px Jua,sans-serif;box-shadow:0 8px 24px rgba(52,199,89,.35)}
+#test{width:100%;min-height:48px;margin-top:10px;border-radius:24px;border:1.5px solid var(--line);background:none;font:400 18px Jua,sans-serif}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+#err{margin-top:12px;padding:12px 14px;border-radius:12px;background:#3a1420;color:#ffd0d6;font-size:14px}
+</style>
+</head>
+<body>
+
+<main id="setup">
+  <div class="hero"><img src="media/hero.jpg" alt="무지개 용사자"><h1>용사자 영상통화</h1><p>도한이가 말하면 용사자가 바로 알아듣고 대답해요</p></div>
+
+  <h2>무슨 일로 전화할까요?</h2>
+  <div class="chips" id="sits"></div>
+
+  <h2>용사자에게 귀띔하기 <span style="font-size:15px;color:var(--mute)">(선택)</span></h2>
+  <label class="f">오늘 있었던 일이나 꼭 다뤄줬으면 하는 것<textarea id="memo" placeholder="예: 당근을 안 먹으려고 해요. 오늘 유치원에서 블록 쌓기를 했어요."></textarea></label>
+
+  <h2>전화 오기까지</h2>
+  <div class="chips" id="delays"></div>
+
+  <button id="go" type="button">📞 용사자에게 전화 받기</button>
+  <button id="test" type="button">바로 걸기 (부모 확인용)</button>
+  <div id="err" class="hide"></div>
+  <p class="note">처음 한 번은 마이크 사용을 허락해 주세요. 버튼을 누르면 화면이 꺼진 것처럼 바뀌고, 정해진 시간 뒤에 전화가 울려요. 기다리는 화면은 두 번 탭하면 취소돼요. 무음 모드를 꺼 두면 벨소리가 들려요. 용사자의 대답은 AI가 실시간으로 만들어요.</p>
+</main>
+
+<style>
+.scr{position:fixed;inset:0;z-index:10;overflow:hidden;background:#000;font-family:-apple-system,"Apple SD Gothic Neo",system-ui,sans-serif}
+#wait{display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#wait small{color:#222;font-size:13px}
+#stage{position:absolute;inset:0;background:#000}
+#stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;opacity:0;transition:opacity .16s linear}
+#stage video.on{opacity:1}
+#stage.dim video{filter:brightness(.55) saturate(.9)}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0) 24%,rgba(0,0,0,0) 55%,rgba(0,0,0,.78))}
+.top{position:absolute;left:0;right:0;top:calc(46px + env(safe-area-inset-top));text-align:center;z-index:2;text-shadow:0 1px 8px rgba(0,0,0,.8);color:#fff}
+.top .who{font-size:40px;font-weight:300;letter-spacing:-.5px}
+.top .sub{font-size:17px;color:rgba(255,255,255,.88);margin-top:2px}
+.top .state{font-size:20px}
+.btns{position:absolute;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;z-index:2}
+.btns button{display:flex;flex-direction:column;align-items:center;gap:10px;background:none;border:0;color:#fff;font-size:16px;text-shadow:0 1px 6px #000}
+.btns i{display:grid;place-items:center;width:78px;height:78px;border-radius:50%;font-style:normal}
+.btns svg,.hang svg{width:36px;height:36px;fill:#fff}
+#accept i{background:var(--green);animation:wig 1.2s ease-in-out infinite}
+#decline i{background:var(--red)}
+#decline svg,.hang svg{transform:rotate(135deg)}
+@keyframes wig{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-12deg)}80%{transform:rotate(12deg)}90%{transform:rotate(-8deg)}}
+#talkUI .top .who{font-size:32px}
+.cap{position:absolute;left:14px;right:14px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:2;text-align:center;font:400 27px/1.35 Jua,sans-serif;color:#fff;text-shadow:0 2px 10px #000,0 0 2px #000;word-break:keep-all;min-height:2.7em;display:flex;align-items:flex-end;justify-content:center}
+.kid{position:absolute;left:24px;right:24px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:2;text-align:center;font-size:16px;color:#ffe9a8;text-shadow:0 1px 6px #000;min-height:1.4em;word-break:keep-all}
+.hang{position:absolute;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom));z-index:2;min-height:64px;border:0;border-radius:32px;background:#8e1b1f;color:#fff;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}
+.hang svg{fill:#ddd;width:34px;height:34px}
+.dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+</style>
+
+<section id="wait" class="scr hide"><small>대기 중</small></section>
+
+<section id="phone" class="scr hide">
+  <div id="stage">
+    <video id="vListen" src="media/listen.mp4" poster="media/poster.jpg" muted loop playsinline preload="auto"></video>
+    <video id="vTalk" src="media/talk.mp4" muted loop playsinline preload="auto"></video>
+    <video id="vGreet" src="media/greet.mp4" muted playsinline preload="auto"></video>
+  </div>
+  <div id="ring">
+    <div class="top"><div class="who">용사자</div><div class="sub" id="ringSub">무지개 용사자 · 휴대전화</div></div>
+    <div class="btns">
+      <button id="decline" type="button"><i><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></i>거절</button>
+      <button id="accept" type="button"><i><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></i>받기</button>
+    </div>
+  </div>
+  <div id="talkUI" class="hide">
+    <div class="top"><div class="state" id="state">연결 중</div><div class="who">무지개 용사자</div><div class="sub" id="timer">00:00</div></div>
+    <div class="cap" id="cap"></div>
+    <div class="kid" id="kid"></div>
+    <button class="hang" id="hang" type="button"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>통화 종료</button>
+  </div>
+</section>
+
+<style>
+#end{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:var(--bg);font-family:"Gowun Dodum",sans-serif}
+#end h3{margin:0;font:400 30px Jua,sans-serif}
+#end .t{color:var(--mute)}
+.badge{display:none;flex-direction:column;align-items:center;gap:10px}
+.badge.on{display:flex}
+.badge div{width:170px;height:170px;border-radius:50%;border:6px solid var(--gold);overflow:hidden;box-shadow:0 0 40px rgba(245,183,46,.55)}
+.badge img{width:100%;height:100%;object-fit:cover;object-position:center 22%}
+.badge b{font:400 26px Jua,sans-serif;color:var(--gold);font-weight:400}
+#end button{min-height:52px;padding:0 28px;border-radius:26px;border:0;background:var(--gold);color:#1b1404;font:400 20px Jua,sans-serif}
+#end button.ghost{background:none;border:1.5px solid var(--line);color:var(--ink)}
+#log{max-height:30vh;overflow:auto;text-align:left;font-size:14px;color:var(--mute);padding-top:8px}
+#log p{margin:4px 0}
+#log b{color:var(--ink);font-weight:400}
+</style>
+<section id="end" class="scr hide">
+  <h3>통화 종료</h3>
+  <div class="t" id="endT">00:00</div>
+  <div class="badge" id="badge"><div><img src="media/hero.jpg" alt=""></div><b>용사자 배지 획득!</b><span>도한이는 오늘의 용사!</span></div>
+  <button id="again" type="button">한 번 더 걸기</button>
+  <button id="home" class="ghost" type="button">처음으로</button>
+  <details id="logBox" style="max-width:520px;width:100%"><summary style="cursor:pointer;color:var(--mute);font-size:14px">부모님용 대화 기록 보기</summary><div id="log"></div></details>
+</section>
+
+<audio id="snd" playsinline></audio>
+
+<script type="module">
+import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.41.0/+esm";
+
+const AGENT_ID = "agent_2101m9mpveccehe8qkm3b87jq1db";
+const $ = id => document.getElementById(id);
+const HI = "도한아, 안녕! 나 무지개 용사자야.";
+const SIT = {
+  free:  {n:"💬 자유롭게 이야기", goal:"정해진 목표 없음. 즐겁게 수다 떨기.", first:`${HI} 무지개 구름 위에서 도한이 보고 있었어. 지금 뭐 하고 있었어?`},
+  eat:   {n:"🍚 밥 먹기", goal:"지금 밥을 끝까지 골고루 먹기로 약속받기.", first:`${HI} 지금 밥 먹을 시간이지? 오늘 반찬은 뭐야?`},
+  teeth: {n:"🪥 양치하기", goal:"지금 이 닦기로 약속받기.", first:`${HI} 이제 양치할 시간 아니야? 이빨 속에 충치 벌레가 숨어 있는지 궁금해.`},
+  sleep: {n:"🌙 잠자기", goal:"지금 이불 덮고 잠자리에 들기로 약속받기. 차분하고 느리게.", first:`${HI} 밤이 됐네. 별들도 잘 준비를 하고 있어. 도한이는 지금 뭐 하고 있었어?`},
+  tidy:  {n:"🧸 장난감 정리", goal:"지금 장난감을 제자리에 정리하기로 약속받기.", first:`${HI} 오늘은 무슨 장난감 갖고 놀았어?`},
+  sib:   {n:"👶 동생이랑 사이좋게", goal:"동생과 사이좋게 지내고, 다퉜다면 미안하다고 말하기로 약속받기.", first:`${HI} 오늘 동생이랑 무슨 일 있었어? 용사자한테 말해 줄래?`},
+  cry:   {n:"😤 떼쓰기", goal:"먼저 마음에 공감하고, 숨을 크게 쉬고 엄마 아빠에게 말로 이야기하기로 약속받기.", first:`${HI} 도한이 목소리가 좀 속상해 보이던데, 무슨 일 있었어?`},
+  praise:{n:"⭐ 칭찬하기", goal:"오늘 잘한 일을 듣고 크게 칭찬한 뒤 용사자 배지를 준다.", first:`${HI} 오늘 도한이가 정말 멋진 일을 했다는 소식 들었어! 뭘 했는지 말해 줄래?`}
+};
+const DELAY = [[3,"3초"],[10,"10초"],[30,"30초"],[60,"1분"]];
+let st = {sit:"eat", d:10, memo:""};
+try { Object.assign(st, JSON.parse(localStorage.getItem("yongsaja-call") || "{}")); } catch(e) {}
+const save = () => { try { localStorage.setItem("yongsaja-call", JSON.stringify(st)); } catch(e) {} };
+
+function chips(el, list, key){ el.innerHTML = list.map(([k,l]) => `<button type="button" data-k="${key}" data-v="${k}" aria-pressed="${String(st[key])===String(k)}">${l}</button>`).join(""); }
+function render(){ chips($("sits"), Object.entries(SIT).map(([k,v]) => [k,v.n]), "sit"); chips($("delays"), DELAY, "d"); }
+document.addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if(!b) return; st[b.dataset.k] = b.dataset.k==="d" ? +b.dataset.v : b.dataset.v; save(); render(); });
+$("memo").value = st.memo; $("memo").addEventListener("input", e => { st.memo = e.target.value; save(); });
+
+/* 소리 */
+function wav(sr,data){const n=data.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,data[i]))*32767,true);return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
+const SR=22050, SILENT=wav(SR,new Float32Array(SR/5));
+const RING=(()=>{const notes=[659,784,1047,784,659,784,1047,1319],len=SR*3.4,d=new Float32Array(len);
+  for(let r=0;r<2;r++)notes.forEach((f,j)=>{const s0=Math.floor((r*1.55+j*.19)*SR);for(let i=0;i<SR*.5&&s0+i<len;i++){const t=i/SR,e=Math.exp(-t*7);d[s0+i]+=.32*e*(Math.sin(2*Math.PI*f*t)+.3*Math.sin(4*Math.PI*f*t))}});
+  return wav(SR,d)})();
+const snd=$("snd");
+const play=(src,loop)=>{snd.loop=!!loop;snd.src=src;const p=snd.play();if(p)p.catch(()=>{})};
+const stopSnd=()=>{snd.pause();snd.loop=false};
+
+/* 영상 */
+const V={listen:$("vListen"),talk:$("vTalk"),greet:$("vGreet")};
+let cur="listen", greeted=false, greetUntil=0;
+function clip(name){
+  if(cur===name) return;
+  const v=V[name];
+  if(name==="talk"){ v.currentTime=Math.random()*1.9; v.playbackRate=.92+Math.random()*.16; }
+  if(name==="greet"){ v.currentTime=0; }
+  const p=v.play(); if(p) p.catch(()=>{});
+  Object.entries(V).forEach(([k,el])=>el.classList.toggle("on",k===name));
+  const old=V[cur]; setTimeout(()=>{ if(!old.classList.contains("on")) old.pause(); },250);
+  cur=name;
+}
+
+/* 화면 흐름 */
+const show=id=>["setup","wait","phone","end"].forEach(s=>$(s).classList.toggle("hide",s!==id));
+let timers=[], lock=null, tries=0, t0=0, tick=null, conv=null, phase="off", userHung=false, log=[], volT=null, quietSince=0;
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
+const fmt=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request("screen");else if(lock){await lock.release();lock=null}}catch(e){}}
+function showErr(t){const e=$("err");e.textContent=t;e.classList.remove("hide")}
+
+async function start(delay){
+  $("err").classList.add("hide");
+  clearTimers(); play(SILENT,true);
+  Object.values(V).forEach(v=>{ try{v.load()}catch(e){} });
+  try{ const s=await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t=>t.stop()); }
+  catch(e){ stopSnd(); showErr("마이크를 쓸 수 없어요. 설정 > Safari > 마이크에서 허용한 뒤 다시 눌러 주세요."); return; }
+  try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
+  wake(true); tries=0; phase="wait"; show("wait"); later(ring, delay);
+}
+$("go").addEventListener("click",()=>start(st.d*1000));
+$("test").addEventListener("click",()=>start(1200));
+let lastTap=0; $("wait").addEventListener("click",()=>{const n=Date.now();if(n-lastTap<400)home();lastTap=n});
+
+function ring(){
+  phase="ring";
+  $("ringSub").textContent = tries ? "무지개 용사자 · 다시 걸려 온 전화" : "무지개 용사자 · 휴대전화";
+  $("stage").classList.add("dim"); $("ring").classList.remove("hide"); $("talkUI").classList.add("hide");
+  show("phone"); cur=""; clip("listen"); play(RING,true);
+  later(()=>{ if(phase==="ring"){ stopSnd(); missed(); } },40000);
+}
+function missed(){ tries++; phase="wait"; show("wait"); if(tries<3) later(ring,4000); else later(home,1500); }
+$("decline").addEventListener("click",()=>{ clearTimers(); stopSnd(); missed(); });
+
+$("accept").addEventListener("click", async ()=>{
+  clearTimers(); stopSnd(); phase="call"; userHung=false; greeted=false; log=[];
+  $("ring").classList.add("hide"); $("talkUI").classList.remove("hide"); $("stage").classList.remove("dim");
+  $("cap").textContent=""; $("kid").textContent=""; setState("연결 중",true);
+  t0=Date.now(); $("timer").textContent="00:00"; tick=setInterval(()=>{$("timer").textContent=fmt(Date.now()-t0)},500);
+  const s=SIT[st.sit]||SIT.free;
+  try{
+    conv = await Conversation.startSession({
+      agentId: AGENT_ID,
+      connectionType: "webrtc",
+      overrides: { agent: { firstMessage: s.first } },
+      onConnect: ()=>{
+        setState("통화중");
+        const note = `[부모님이 알려준 정보 — 부모님이 알려줬다고 말하지 말고 자연스럽게 활용] 이번 통화 목표: ${s.goal}` + (st.memo.trim() ? ` 오늘 있었던 일: ${st.memo.trim()}` : "");
+        try{ conv && conv.sendContextualUpdate(note); }catch(e){}
+      },
+      onDisconnect: ()=>finish(),
+      onError: (e)=>{ console.warn(e); },
+      onModeChange: (m)=>{ const mode=(m&&m.mode)||m; if(mode==="listening"){ setState("듣고 있어"); } else if(mode==="speaking"){ setState("통화중"); } },
+      onMessage: (m)=>{
+        const text=(m&&(m.message??m.text))||""; const who=(m&&(m.source??m.role))||"";
+        if(!text) return;
+        if(/user/i.test(who)){ $("kid").textContent="도한: "+text; log.push(["도한",text]); }
+        else { $("cap").textContent=text; log.push(["용사자",text]); }
+      }
+    });
+    if(phase!=="call"){ try{ await conv.endSession(); }catch(e){} return; }
+    watchVolume();
+  }catch(e){
+    console.warn(e); setState("연결이 안 돼요");
+    $("cap").textContent="용사자가 구름 속에 있어서 연결이 안 됐어요. 잠시 뒤 다시 걸어 주세요.";
+    later(()=>finish(),3500);
+  }
+});
+
+function setState(t,dots){ const el=$("state"); el.textContent=t; el.classList.toggle("dots",!!dots); }
+
+/* 용사자 소리 크기를 따라 입 영상 전환 */
+function watchVolume(){
+  clearInterval(volT); quietSince=performance.now();
+  volT=setInterval(async ()=>{
+    if(!conv) return;
+    let v=0; try{ v=await conv.getOutputVolume(); }catch(e){}
+    const now=performance.now();
+    if(v>0.06){
+      quietSince=0;
+      if(!greeted){ greeted=true; greetUntil=now+2700; clip("greet"); }
+      else if(now>greetUntil) clip("talk");
+    }else{
+      if(!quietSince) quietSince=now;
+      if(now-quietSince>320 && now>greetUntil) clip("listen");
+    }
+  },90);
+}
+
+async function finish(){
+  if(phase==="end"||phase==="off") return;
+  phase="end"; clearInterval(volT); clearInterval(tick); clearTimers();
+  const c=conv; conv=null; if(c){ try{ await c.endSession(); }catch(e){} }
+  wake(false); Object.values(V).forEach(v=>v.pause());
+  const dur=Date.now()-t0;
+  $("endT").textContent=fmt(dur);
+  $("badge").classList.toggle("on", !userHung && dur>20000);
+  const L=$("log"); L.textContent=""; log.forEach(([w,t])=>{const p=document.createElement("p");const b=document.createElement("b");b.textContent=w+": ";p.append(b,t);L.append(p)});
+  $("logBox").classList.toggle("hide",!log.length);
+  show("end");
+}
+$("hang").addEventListener("click",()=>{ userHung=true; finish(); });
+$("again").addEventListener("click",()=>start(st.d*1000));
+function home(){ clearTimers(); stopSnd(); clearInterval(volT); clearInterval(tick); if(conv){ try{conv.endSession()}catch(e){} conv=null; } phase="off"; wake(false); Object.values(V).forEach(v=>v.pause()); try{ document.fullscreenElement&&document.exitFullscreen() }catch(e){} show("setup"); }
+$("home").addEventListener("click",home);
+
+render();
+</script>
+</body>
+</html>
